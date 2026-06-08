@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BudgetGL</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--blue:#2563eb;--blue-light:#eff6ff;--blue-dark:#1d4ed8;--green:#16a34a;--green-light:#f0fdf4;--red:#dc2626;--red-light:#fef2f2;--amber:#d97706;--amber-light:#fffbeb;--gray:#6b7280;--border:#e5e7eb;--bg:#f9fafb;--white:#ffffff;--text:#111827;--text-secondary:#6b7280;--radius:8px;--radius-lg:12px}
+html,body{height:100%;font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;background:var(--bg);color:var(--text)}
+.app{display:flex;height:100vh;overflow:hidden}
+.sidebar{width:220px;flex-shrink:0;background:var(--white);border-right:1px solid var(--border);display:flex;flex-direction:column}
+.logo{padding:20px 18px 16px;border-bottom:1px solid var(--border)}
+.logo-title{font-size:18px;font-weight:700;color:var(--blue);display:flex;align-items:center;gap:8px}
+.logo-org{font-size:12px;color:var(--text-secondary);margin-top:3px}
+.nav{flex:1;padding:8px 0;overflow-y:auto}
+.nav-group-label{font-size:10px;font-weight:700;color:var(--text-secondary);letter-spacing:.08em;text-transform:uppercase;padding:12px 18px 4px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 18px;cursor:pointer;font-size:13px;color:var(--text-secondary);border-left:3px solid transparent;transition:all .12s;user-select:none}
+.nav-item:hover{color:var(--text);background:#f3f4f6}
+.nav-item.active{color:var(--blue);background:var(--blue-light);border-left-color:var(--blue);font-weight:600}
+.nav-item i{font-size:17px}
+.nav-footer{padding:12px 18px;border-top:1px solid var(--border)}
+.user-badge{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-secondary)}
+.user-dot{width:28px;height:28px;border-radius:50%;background:var(--blue-light);color:var(--blue);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+.main{flex:1;overflow-y:auto;background:var(--bg)}
+.main-wrap{padding:28px 32px;max-width:1100px}
+.page{display:none}
+.page.active{display:block}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px;gap:16px}
+.ph h2{font-size:22px;font-weight:700}
+.ph p{font-size:13px;color:var(--text-secondary);margin-top:4px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:24px}
+.metric{background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px 20px}
+.metric .ml{font-size:11px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.metric .mv{font-size:26px;font-weight:700;line-height:1}
+.metric .ms{font-size:12px;color:var(--text-secondary);margin-top:6px}
+.metric.red .mv{color:var(--red)}
+.metric.amber .mv{color:var(--amber)}
+.metric.green .mv{color:var(--green)}
+.card{background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);margin-bottom:16px;overflow:hidden}
+.card-head{padding:16px 20px;border-bottom:1px solid var(--border);font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card-body{padding:20px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:10px 14px;font-size:11px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.05em;background:#f9fafb;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:#f9fafb}
+.badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap}
+.b-blue{background:var(--blue-light);color:var(--blue)}
+.b-green{background:var(--green-light);color:var(--green)}
+.b-red{background:var(--red-light);color:var(--red)}
+.b-amber{background:var(--amber-light);color:var(--amber)}
+.b-gray{background:#f3f4f6;color:var(--gray)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--white);cursor:pointer;font-size:13px;font-weight:600;color:var(--text);font-family:inherit;transition:all .12s}
+.btn:hover{background:#f3f4f6}
+.btn.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn.primary:hover{background:var(--blue-dark);border-color:var(--blue-dark)}
+.btn.danger{background:var(--red-light);color:var(--red);border-color:#fecaca}
+.btn.sm{padding:5px 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:12px}
+.fg{display:flex;flex-direction:column;gap:5px}
+.fg label{font-size:12px;font-weight:700;color:var(--text-secondary)}
+input,select,textarea{padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--white);color:var(--text);font-size:13px;font-family:inherit;width:100%;transition:border-color .12s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+.progress-row{display:flex;align-items:center;gap:8px}
+.pbar{flex:1;height:6px;background:#e5e7eb;border-radius:3px;overflow:hidden;min-width:60px}
+.pfill{height:100%;border-radius:3px;transition:width .4s}
+.alert{padding:12px 16px;border-radius:var(--radius);font-size:13px;margin-bottom:10px;display:flex;align-items:center;gap:8px;border:1px solid}
+.alert.warn{background:var(--amber-light);color:#92400e;border-color:#fde68a}
+.alert.danger{background:var(--red-light);color:#991b1b;border-color:#fecaca}
+.alert.ok{background:var(--green-light);color:#14532d;border-color:#bbf7d0}
+.alert.info{background:var(--blue-light);color:#1e40af;border-color:#bfdbfe}
+.empty{text-align:center;padding:48px 20px;color:var(--text-secondary)}
+.empty i{font-size:40px;display:block;margin-bottom:12px;opacity:.3}
+.modal-wrap{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:center;justify-content:center}
+.modal-wrap.open{display:flex}
+.modal{background:var(--white);border-radius:var(--radius-lg);padding:28px;width:min(560px,94vw);max-height:90vh;overflow-y:auto;box-shadow:0 25px 60px rgba(0,0,0,.2)}
+.modal h3{font-size:17px;font-weight:700;margin-bottom:20px}
+.mfoot{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+.divider{border:none;border-top:1px solid var(--border);margin:16px 0}
+.toast{position:fixed;bottom:24px;right:24px;background:#1f2937;color:#fff;padding:11px 20px;border-radius:var(--radius);font-size:13px;font-weight:600;z-index:999;opacity:0;transform:translateY(8px);transition:all .25s;pointer-events:none;max-width:320px}
+.toast.show{opacity:1;transform:translateY(0)}
+.setup-banner{background:var(--blue-light);border:1px solid #bfdbfe;border-radius:var(--radius-lg);padding:20px 24px;margin-bottom:24px}
+.setup-banner h3{font-size:15px;font-weight:700;color:#1e40af;margin-bottom:8px}
+.setup-banner p{font-size:13px;color:#1e40af;line-height:1.6}
+.setup-banner code{background:rgba(37,99,235,.12);padding:2px 6px;border-radius:4px;font-family:monospace;font-size:12px}
+.role-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700}
+.role-admin{background:#fef3c7;color:#92400e}
+.role-viewer{background:#f0fdf4;color:#14532d}
+.bar-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px}
+.bar-row .lbl{width:140px;flex-shrink:0;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-row .bw{flex:1;height:14px;background:#f3f4f6;border-radius:3px;overflow:hidden}
+.bar-row .bf{height:100%;border-radius:3px;transition:width .5s}
+.bar-row .pct{width:44px;text-align:right;font-weight:700;font-size:12px;flex-shrink:0}
+@media print{.sidebar,.btn,.no-print{display:none!important}.main{overflow:visible;width:100%}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+
+<div class="app">
+<div class="sidebar">
+  <div class="logo">
+    <div class="logo-title"><i class="ti ti-report-money"></i>BudgetGL</div>
+    <div class="logo-org" id="org-label">Loading...</div>
+  </div>
+  <div class="nav">
+    <div class="nav-group-label">Overview</div>
+    <div class="nav-item active" onclick="go('dashboard')" id="nav-dashboard"><i class="ti ti-layout-dashboard"></i>Dashboard</div>
+    <div class="nav-group-label">Budget</div>
+    <div class="nav-item" onclick="go('budget')" id="nav-budget"><i class="ti ti-list-details"></i>GL Setup</div>
+    <div class="nav-item" onclick="go('actuals')" id="nav-actuals"><i class="ti ti-pencil"></i>Enter Actuals</div>
+    <div class="nav-group-label">Reports</div>
+    <div class="nav-item" onclick="go('monitor')" id="nav-monitor"><i class="ti ti-activity"></i>Monitor</div>
+    <div class="nav-item" onclick="go('reports')" id="nav-reports"><i class="ti ti-file-analytics"></i>Reports</div>
+  </div>
+  <div class="nav-footer">
+    <div class="nav-item" onclick="go('settings')" id="nav-settings" style="padding:8px 0;border-left:none"><i class="ti ti-settings"></i>Settings</div>
+    <div class="user-badge" id="user-badge" style="margin-top:8px">
+      <div class="user-dot" id="user-initials">?</div>
+      <div><div id="user-name" style="font-weight:600;color:#111827">Guest</div><div id="user-role-label"></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+<div class="main-wrap">
+
+<!-- CONFIG SCREEN -->
+<div class="page active" id="page-config">
+  <div class="setup-banner">
+    <h3><i class="ti ti-database" style="font-size:16px;vertical-align:-2px;margin-right:6px"></i>Connect to Supabase — One-time Setup</h3>
+    <p>BudgetGL needs a free Supabase database so your whole team can share data live.<br><br>
+    <b>Step 1:</b> Go to <code>supabase.com</code> → New Project (free)<br>
+    <b>Step 2:</b> Go to <b>Project Settings → API</b><br>
+    <b>Step 3:</b> Copy your <b>Project URL</b> and <b>anon public key</b> below<br>
+    <b>Step 4:</b> Go to <b>SQL Editor</b> and run the setup SQL (button below)<br>
+    <b>Step 5:</b> Save — your team can now open this link and use the same data
+    </p>
+  </div>
+  <div class="card">
+    <div class="card-head">Database Connection</div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="fg" style="grid-column:1/-1"><label>Supabase Project URL</label><input type="text" id="cfg-url" placeholder="https://xxxxxxxxxxxx.supabase.co"></div>
+        <div class="fg" style="grid-column:1/-1"><label>Supabase Anon Public Key</label><input type="text" id="cfg-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."></div>
+      </div>
+      <div class="form-grid">
+        <div class="fg"><label>Organisation Name</label><input type="text" id="cfg-org" placeholder="My Company"></div>
+        <div class="fg"><label>Currency</label><input type="text" id="cfg-currency" placeholder="BDT" style="max-width:100px"></div>
+        <div class="fg"><label>Your Name</label><input type="text" id="cfg-name" placeholder="Your name"></div>
+        <div class="fg"><label>Your Role</label>
+          <select id="cfg-role">
+            <option value="admin">Admin (can setup GL & enter actuals)</option>
+            <option value="viewer">Viewer (read-only)</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+        <button class="btn primary" onclick="saveConfig()"><i class="ti ti-plug"></i>Connect & Save</button>
+        <button class="btn" onclick="showSQL()"><i class="ti ti-terminal"></i>Show Setup SQL</button>
+      </div>
+    </div>
+  </div>
+  <div id="sql-block" style="display:none" class="card">
+    <div class="card-head">Run this SQL in Supabase → SQL Editor → New Query</div>
+    <div class="card-body">
+      <pre id="sql-text" style="background:#1e293b;color:#e2e8f0;padding:16px;border-radius:8px;font-size:12px;overflow-x:auto;line-height:1.6;white-space:pre-wrap"></pre>
+      <button class="btn sm" style="margin-top:10px" onclick="copySQL()"><i class="ti ti-copy"></i>Copy SQL</button>
+    </div>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="page" id="page-dashboard">
+  <div class="ph"><div><h2>Dashboard</h2><p id="dash-sub">Year-to-date overview</p></div>
+    <button class="btn sm no-print" onclick="refreshAll()"><i class="ti ti-refresh"></i>Refresh</button>
+  </div>
+  <div class="metrics">
+    <div class="metric"><div class="ml">Total Budget (YTD)</div><div class="mv" id="dm-budget">—</div><div class="ms" id="dm-budget-s"></div></div>
+    <div class="metric"><div class="ml">Actual Spent (YTD)</div><div class="mv" id="dm-actual">—</div><div class="ms" id="dm-actual-s"></div></div>
+    <div class="metric" id="dm-rem-card"><div class="ml">Remaining</div><div class="mv" id="dm-rem">—</div><div class="ms" id="dm-rem-s"></div></div>
+    <div class="metric" id="dm-util-card"><div class="ml">Utilisation</div><div class="mv" id="dm-util">—</div><div class="ms" id="dm-util-s"></div></div>
+  </div>
+  <div id="dash-alerts" style="margin-bottom:16px"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+    <div class="card">
+      <div class="card-head"><span><i class="ti ti-chart-bar" style="margin-right:6px"></i>Budget utilisation by GL</span></div>
+      <div class="card-body" id="dash-bars"><div class="empty"><i class="ti ti-chart-bar"></i>No data</div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span><i class="ti ti-trending-up" style="margin-right:6px"></i>Monthly trend</span></div>
+      <div class="card-body" style="padding:12px">
+        <div style="position:relative;height:220px"><canvas id="trend-chart" role="img" aria-label="Monthly budget vs actual trend chart">Monthly spend trend</canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- GL SETUP -->
+<div class="page" id="page-budget">
+  <div class="ph">
+    <div><h2>GL Budget Setup</h2><p>Define GL accounts and annual budgets</p></div>
+    <button class="btn primary no-print" onclick="openGLModal()" id="btn-add-gl"><i class="ti ti-plus"></i>Add GL Account</button>
+  </div>
+  <div class="card" style="overflow:auto">
+    <table id="gl-table">
+      <thead><tr><th>GL Code</th><th>GL Head</th><th>Category</th><th>Annual Budget</th><th>Monthly Budget</th><th>Distribution</th><th class="no-print"></th></tr></thead>
+      <tbody id="gl-tbody"></tbody>
+    </table>
+    <div id="gl-empty" class="empty" style="display:none"><i class="ti ti-list-details"></i><p>No GL accounts yet. Click "Add GL Account".</p></div>
+  </div>
+</div>
+
+<!-- ENTER ACTUALS -->
+<div class="page" id="page-actuals">
+  <div class="ph">
+    <div><h2>Enter Monthly Actuals</h2><p>Record actual expenses per GL account</p></div>
+    <div style="display:flex;gap:8px;align-items:flex-end">
+      <div class="fg"><label>Year</label><select id="ae-year" onchange="loadActualsForm()" style="width:90px"></select></div>
+      <div class="fg"><label>Month</label><select id="ae-month" onchange="loadActualsForm()" style="width:140px"></select></div>
+    </div>
+  </div>
+  <div class="card" style="overflow:auto">
+    <div id="actuals-body"></div>
+  </div>
+  <div style="display:flex;justify-content:flex-end;margin-top:12px" id="actuals-save-row">
+    <button class="btn primary" onclick="saveActuals()" id="btn-save-actuals"><i class="ti ti-device-floppy"></i>Save Actuals</button>
+  </div>
+</div>
+
+<!-- MONITOR -->
+<div class="page" id="page-monitor">
+  <div class="ph">
+    <div><h2>Monitor</h2><p>Live GL-level variance tracking</p></div>
+    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+      <div class="fg"><label>Year</label><select id="mon-year" onchange="renderMonitor()" style="width:90px"></select></div>
+      <div class="fg"><label>View</label><select id="mon-view" onchange="renderMonitor()" style="width:150px">
+        <option value="ytd">YTD Cumulative</option>
+        <option value="month">Single Month</option>
+        <option value="annual">Full Year</option>
+      </select></div>
+      <div class="fg" id="mon-month-grp"><label>Month</label><select id="mon-month" onchange="renderMonitor()" style="width:130px"></select></div>
+    </div>
+  </div>
+  <div class="card" style="overflow:auto">
+    <table>
+      <thead><tr><th>GL Code</th><th>GL Head</th><th>Category</th><th>Budget</th><th>Actual</th><th>Variance</th><th>% Used</th><th>Status</th></tr></thead>
+      <tbody id="mon-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- REPORTS -->
+<div class="page" id="page-reports">
+  <div class="ph">
+    <div><h2>Reports</h2><p>Budget performance analysis</p></div>
+    <div style="display:flex;gap:8px;align-items:flex-end" class="no-print">
+      <div class="fg"><label>Year</label><select id="rpt-year" onchange="renderReport()" style="width:90px"></select></div>
+      <button class="btn" onclick="window.print()"><i class="ti ti-printer"></i>Print / PDF</button>
+      <button class="btn" onclick="exportCSV()"><i class="ti ti-file-spreadsheet"></i>CSV</button>
+    </div>
+  </div>
+  <div id="rpt-content"></div>
+</div>
+
+<!-- SETTINGS -->
+<div class="page" id="page-settings">
+  <div class="ph"><div><h2>Settings</h2></div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:700px">
+    <div class="card">
+      <div class="card-head">Organisation</div>
+      <div class="card-body">
+        <div class="fg" style="margin-bottom:12px"><label>Organisation Name</label><input type="text" id="set-org"></div>
+        <div class="fg" style="margin-bottom:12px"><label>Currency</label><input type="text" id="set-currency" style="max-width:100px"></div>
+        <div class="fg" style="margin-bottom:16px"><label>Active Year</label><input type="number" id="set-year" style="max-width:100px"></div>
+        <button class="btn primary" onclick="saveSettings()"><i class="ti ti-check"></i>Save</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">Your Profile</div>
+      <div class="card-body">
+        <div class="fg" style="margin-bottom:12px"><label>Your Name</label><input type="text" id="set-name"></div>
+        <div class="fg" style="margin-bottom:16px"><label>Your Role</label>
+          <select id="set-role">
+            <option value="admin">Admin</option>
+            <option value="viewer">Viewer</option>
+          </select>
+        </div>
+        <button class="btn primary" onclick="saveProfile()"><i class="ti ti-check"></i>Save Profile</button>
+        <hr class="divider">
+        <button class="btn danger" onclick="resetConfig()"><i class="ti ti-plug-x"></i>Disconnect Database</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div></div></div>
+
+<!-- GL MODAL -->
+<div class="modal-wrap" id="gl-modal">
+  <div class="modal">
+    <h3 id="gl-modal-title">Add GL Account</h3>
+    <div class="form-grid">
+      <div class="fg"><label>GL Code *</label><input type="text" id="gl-code" placeholder="e.g. 5001"></div>
+      <div class="fg"><label>Category</label><input type="text" id="gl-cat" placeholder="e.g. Admin, HR"></div>
+    </div>
+    <div class="fg" style="margin-bottom:12px"><label>GL Head / Description *</label><input type="text" id="gl-head" placeholder="e.g. Salaries & Wages"></div>
+    <div class="form-grid">
+      <div class="fg"><label>Annual Budget *</label><input type="number" id="gl-budget" placeholder="0" min="0" oninput="onBudgetChange()"></div>
+      <div class="fg"><label>Distribution</label>
+        <select id="gl-dist" onchange="onDistChange()">
+          <option value="equal">Equal (Annual ÷ 12)</option>
+          <option value="custom">Custom per Month</option>
+        </select>
+      </div>
+    </div>
+    <div id="custom-dist" style="display:none;margin-top:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span style="font-size:12px;color:var(--text-secondary)">Monthly amounts (must sum to annual budget)</span>
+        <span id="dist-sum" style="font-size:12px;font-weight:700"></span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px" id="custom-month-grid"></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn" onclick="closeGLModal()">Cancel</button>
+      <button class="btn primary" onclick="saveGL()" id="gl-save-btn"><i class="ti ti-check"></i>Save GL Account</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const MS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ML=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const SETUP_SQL=`-- BudgetGL Setup SQL
+-- Run this once in Supabase SQL Editor
+
+create table if not exists gl_settings (
+  key text primary key,
+  value text not null
+);
+
+create table if not exists gl_accounts (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique,
+  head text not null,
+  category text,
+  budget numeric not null default 0,
+  dist text not null default 'equal',
+  monthly_budgets jsonb,
+  created_at timestamptz default now()
+);
+
+create table if not exists gl_actuals (
+  id uuid primary key default gen_random_uuid(),
+  gl_code text not null,
+  year int not null,
+  month int not null,
+  amount numeric not null default 0,
+  entered_by text,
+  updated_at timestamptz default now(),
+  unique(gl_code, year, month)
+);
+
+-- Allow public read/write (RLS off for simplicity - team use)
+alter table gl_settings enable row level security;
+alter table gl_accounts enable row level security;
+alter table gl_actuals enable row level security;
+
+create policy "public_all" on gl_settings for all using (true) with check (true);
+create policy "public_all" on gl_accounts for all using (true) with check (true);
+create policy "public_all" on gl_actuals for all using (true) with check (true);`;
+
+let supabase=null;
+let cfg={url:'',key:'',org:'My Organisation',currency:'BDT',year:new Date().getFullYear(),userName:'User',userRole:'admin'};
+let gls=[];
+let actualsCache={};
+let editGLId=null;
+let trendChart=null;
+
+function loadLocalCfg(){
+  try{const s=localStorage.getItem('budgetgl_cfg');if(s)cfg={...cfg,...JSON.parse(s)};}catch(e){}
+}
+function saveLocalCfg(){localStorage.setItem('budgetgl_cfg',JSON.stringify(cfg));}
+
+function initSupabase(){
+  if(!cfg.url||!cfg.key)return false;
+  try{
+    const {createClient}=window.supabase;
+    supabase=createClient(cfg.url,cfg.key);
+    return true;
+  }catch(e){return false;}
+}
+
+function toast(msg,dur=2500){
+  const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),dur);
+}
+
+function fmt(n){
+  if(n===null||n===undefined||isNaN(n))return '—';
+  const abs=Math.abs(n),sign=n<0?'-':'';
+  if(abs>=10000000)return cfg.currency+' '+sign+(abs/10000000).toFixed(2)+'Cr';
+  if(abs>=100000)return cfg.currency+' '+sign+(abs/100000).toFixed(2)+'L';
+  if(abs>=1000)return cfg.currency+' '+sign+(abs/1000).toFixed(1)+'K';
+  return cfg.currency+' '+sign+Math.round(abs).toLocaleString();
+}
+function fmtFull(n){
+  if(n===null||n===undefined||isNaN(n))return '—';
+  return cfg.currency+' '+Math.round(n).toLocaleString();
+}
+
+function go(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  const ni=document.getElementById('nav-'+id);if(ni)ni.classList.add('active');
+  const acts={dashboard:renderDashboard,budget:renderGLTable,actuals:loadActualsForm,monitor:renderMonitor,reports:renderReport,settings:loadSettings};
+  if(acts[id])acts[id]();
+}
+
+function glMonthBudget(gl,m){
+  if(gl.dist==='custom'&&gl.monthly_budgets)return Number(gl.monthly_budgets[m])||0;
+  return (Number(gl.budget)||0)/12;
+}
+function glYTDBudget(gl,thru){let t=0;for(let m=0;m<=thru;m++)t+=glMonthBudget(gl,m);return t;}
+function glAnnualBudget(gl){let t=0;for(let m=0;m<12;m++)t+=glMonthBudget(gl,m);return t;}
+function ytdM(){return new Date().getMonth();}
+function getActual(code,year,month){return actualsCache[`${code}|${year}|${month}`]||0;}
+function getYTDActual(code,year,thru){let t=0;for(let m=0;m<=thru;m++)t+=getActual(code,year,m);return t;}
+function getAnnualActual(code,year){let t=0;for(let m=0;m<12;m++)t+=getActual(code,year,m);return t;}
+
+async function fetchGLs(){
+  if(!supabase)return;
+  const{data,error}=await supabase.from('gl_accounts').select('*').order('code');
+  if(!error&&data)gls=data;
+}
+
+async function fetchActuals(year){
+  if(!supabase)return;
+  const{data,error}=await supabase.from('gl_actuals').select('*').eq('year',year);
+  if(!error&&data){
+    data.forEach(r=>{actualsCache[`${r.gl_code}|${r.year}|${r.month}`]=Number(r.amount)||0;});
+  }
+}
+
+async function fetchSettings(){
+  if(!supabase)return;
+  const{data,error}=await supabase.from('gl_settings').select('*');
+  if(!error&&data){
+    data.forEach(r=>{
+      if(r.key==='org')cfg.org=r.value;
+      if(r.key==='currency')cfg.currency=r.value;
+      if(r.key==='year')cfg.year=parseInt(r.value)||new Date().getFullYear();
+    });
+    document.getElementById('org-label').textContent=cfg.org;
+  }
+}
+
+async function refreshAll(){
+  await fetchSettings();
+  await fetchGLs();
+  await fetchActuals(cfg.year);
+  renderDashboard();
+  toast('Data refreshed');
+}
+
+// ─── DASHBOARD ───
+async function renderDashboard(){
+  await fetchGLs();await fetchActuals(cfg.year);
+  const ytd=ytdM();
+  document.getElementById('dash-sub').textContent=`${cfg.year} · Jan – ${ML[ytd]} YTD`;
+  let tBudget=0,tActual=0;
+  gls.forEach(gl=>{tBudget+=glYTDBudget(gl,ytd);tActual+=getYTDActual(gl.code,cfg.year,ytd);});
+  const rem=tBudget-tActual,util=tBudget>0?tActual/tBudget*100:0;
+  document.getElementById('dm-budget').textContent=fmt(tBudget);
+  document.getElementById('dm-budget-s').textContent=`Through ${ML[ytd]}`;
+  document.getElementById('dm-actual').textContent=fmt(tActual);
+  document.getElementById('dm-actual-s').textContent=gls.length+' GL accounts';
+  document.getElementById('dm-rem').textContent=fmt(rem);
+  document.getElementById('dm-rem-s').textContent=rem<0?'Over budget':'Available';
+  document.getElementById('dm-rem-card').className='metric'+(rem<0?' red':rem<tBudget*.1?' amber':'');
+  document.getElementById('dm-util').textContent=util.toFixed(1)+'%';
+  document.getElementById('dm-util-s').textContent=util>100?'Over budget':util>85?'Near limit':'On track';
+  document.getElementById('dm-util-card').className='metric'+(util>100?' red':util>85?' amber':'');
+
+  const ae=document.getElementById('dash-alerts');ae.innerHTML='';
+  if(!gls.length){ae.innerHTML='<div class="alert info"><i class="ti ti-info-circle"></i>Add GL accounts in <b>GL Setup</b> to begin.</div>';return;}
+  gls.forEach(gl=>{
+    const b=glYTDBudget(gl,ytd),a=getYTDActual(gl.code,cfg.year,ytd);
+    if(b>0){const p=a/b*100;
+      if(p>100)ae.innerHTML+=`<div class="alert danger"><i class="ti ti-alert-circle"></i><b>${gl.code} – ${gl.head}</b> is over budget (${p.toFixed(0)}% used)</div>`;
+      else if(p>85)ae.innerHTML+=`<div class="alert warn"><i class="ti ti-alert-triangle"></i><b>${gl.code} – ${gl.head}</b> is at ${p.toFixed(0)}% of YTD budget</div>`;
+    }
+  });
+  if(!ae.innerHTML)ae.innerHTML='<div class="alert ok"><i class="ti ti-circle-check"></i>All GL accounts are within budget.</div>';
+
+  document.getElementById('dash-bars').innerHTML=gls.map(gl=>{
+    const b=glYTDBudget(gl,ytd),a=getYTDActual(gl.code,cfg.year,ytd);
+    const pct=b>0?Math.min(a/b*100,100):0;const over=b>0&&a>b;
+    const color=over?'#dc2626':pct>85?'#d97706':'#2563eb';
+    return `<div class="bar-row"><div class="lbl" title="${gl.code} – ${gl.head}">${gl.code} – ${gl.head}</div><div class="bw"><div class="bf" style="width:${pct.toFixed(1)}%;background:${color}"></div></div><div class="pct" style="color:${color}">${pct.toFixed(0)}%</div></div>`;
+  }).join('');
+
+  const budgetData=MS.map((_,m)=>gls.reduce((s,gl)=>s+glMonthBudget(gl,m),0));
+  const actualData=MS.map((_,m)=>gls.reduce((s,gl)=>s+getActual(gl.code,cfg.year,m),0));
+  if(trendChart)trendChart.destroy();
+  trendChart=new Chart(document.getElementById('trend-chart'),{
+    type:'bar',data:{labels:MS,datasets:[
+      {type:'line',label:'Budget',data:budgetData,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.08)',borderWidth:2,tension:.35,pointRadius:3,fill:true},
+      {type:'bar',label:'Actual',data:actualData,backgroundColor:'rgba(37,99,235,.55)',borderRadius:3}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{y:{ticks:{callback:v=>fmt(v),color:'#6b7280'},grid:{color:'rgba(0,0,0,.05)'},border:{display:false}},x:{ticks:{color:'#6b7280'},grid:{display:false},border:{display:false}}}}
+  });
+}
+
+// ─── GL TABLE ───
+async function renderGLTable(){
+  await fetchGLs();
+  const tbody=document.getElementById('gl-tbody');
+  const empty=document.getElementById('gl-empty');
+  document.getElementById('gl-table').style.display=gls.length?'':'none';
+  empty.style.display=gls.length?'none':'block';
+  const isAdmin=cfg.userRole==='admin';
+  document.getElementById('btn-add-gl').style.display=isAdmin?'':'none';
+  tbody.innerHTML=gls.map(gl=>`<tr>
+    <td><span class="badge b-blue">${gl.code}</span></td>
+    <td style="font-weight:600">${gl.head}</td>
+    <td>${gl.category?`<span class="badge b-gray">${gl.category}</span>`:'—'}</td>
+    <td>${fmtFull(gl.budget)}</td>
+    <td>${gl.dist==='equal'?fmtFull(gl.budget/12):'Custom'}</td>
+    <td><span class="badge ${gl.dist==='equal'?'b-green':'b-blue'}">${gl.dist==='equal'?'Equal':'Custom'}</span></td>
+    <td class="no-print" style="white-space:nowrap">${isAdmin?`
+      <button class="btn sm" onclick="editGL('${gl.id}')"><i class="ti ti-edit"></i></button>
+      <button class="btn sm danger" onclick="deleteGL('${gl.id}','${gl.head.replace(/'/g,"\\'")}')"><i class="ti ti-trash"></i></button>`:''}
+    </td>
+  </tr>`).join('');
+}
+
+// ─── GL MODAL ───
+function openGLModal(id){
+  editGLId=id||null;
+  const gl=id?gls.find(g=>g.id===id):{};
+  document.getElementById('gl-modal-title').textContent=id?'Edit GL Account':'Add GL Account';
+  document.getElementById('gl-code').value=gl.code||'';
+  document.getElementById('gl-cat').value=gl.category||'';
+  document.getElementById('gl-head').value=gl.head||'';
+  document.getElementById('gl-budget').value=gl.budget||'';
+  document.getElementById('gl-dist').value=gl.dist||'equal';
+  onDistChange(gl);
+  document.getElementById('gl-modal').classList.add('open');
+}
+function closeGLModal(){document.getElementById('gl-modal').classList.remove('open');}
+function editGL(id){openGLModal(id);}
+
+function onDistChange(gl){
+  gl=gl||{};
+  const isCustom=document.getElementById('gl-dist').value==='custom';
+  document.getElementById('custom-dist').style.display=isCustom?'block':'none';
+  if(!isCustom)return;
+  document.getElementById('custom-month-grid').innerHTML=MS.map((m,i)=>`
+    <div class="fg"><label>${m}</label><input type="number" id="cm-${i}" value="${gl.monthly_budgets?gl.monthly_budgets[i]||'':''}" placeholder="0" min="0" oninput="updateDistSum()"></div>`).join('');
+  updateDistSum();
+}
+function onBudgetChange(){if(document.getElementById('gl-dist').value==='custom')updateDistSum();}
+function updateDistSum(){
+  const total=Array.from({length:12},(_,i)=>parseFloat(document.getElementById('cm-'+i)?.value)||0).reduce((s,v)=>s+v,0);
+  const annual=parseFloat(document.getElementById('gl-budget').value)||0;
+  const el=document.getElementById('dist-sum');
+  if(el){el.textContent='Sum: '+fmtFull(total)+(annual?' / '+fmtFull(annual):'');el.style.color=annual&&Math.abs(total-annual)>1?'#dc2626':'#16a34a';}
+}
+
+async function saveGL(){
+  const code=document.getElementById('gl-code').value.trim();
+  const head=document.getElementById('gl-head').value.trim();
+  const budget=parseFloat(document.getElementById('gl-budget').value)||0;
+  if(!code||!head){toast('GL Code and Head required');return;}
+  const dist=document.getElementById('gl-dist').value;
+  const payload={code,head,category:document.getElementById('gl-cat').value.trim(),budget,dist,monthly_budgets:null};
+  if(dist==='custom'){
+    payload.monthly_budgets=Array.from({length:12},(_,i)=>parseFloat(document.getElementById('cm-'+i)?.value)||0);
+  }
+  const btn=document.getElementById('gl-save-btn');btn.disabled=true;btn.textContent='Saving...';
+  let error;
+  if(editGLId){({error}=await supabase.from('gl_accounts').update(payload).eq('id',editGLId));}
+  else{({error}=await supabase.from('gl_accounts').insert(payload));}
+  btn.disabled=false;btn.innerHTML='<i class="ti ti-check"></i>Save GL Account';
+  if(error){toast('Error: '+error.message);return;}
+  closeGLModal();await renderGLTable();toast(editGLId?'GL account updated':'GL account added');
+}
+
+async function deleteGL(id,name){
+  if(!confirm(`Delete "${name}"?`))return;
+  const{error}=await supabase.from('gl_accounts').delete().eq('id',id);
+  if(error){toast('Error: '+error.message);return;}
+  await renderGLTable();toast('GL account deleted');
+}
+
+// ─── ACTUALS ───
+async function loadActualsForm(){
+  const year=parseInt(document.getElementById('ae-year').value||cfg.year);
+  const month=parseInt(document.getElementById('ae-month').value);
+  await fetchGLs();await fetchActuals(year);
+  const isAdmin=cfg.userRole==='admin';
+  const cont=document.getElementById('actuals-body');
+  document.getElementById('actuals-save-row').style.display=isAdmin?'flex':'none';
+  if(!gls.length){cont.innerHTML='<div class="empty"><i class="ti ti-pencil"></i><p>Add GL accounts in GL Setup first.</p></div>';return;}
+  cont.innerHTML=`<table>
+    <thead><tr><th>GL Code</th><th>GL Head</th><th>Category</th><th>Monthly Budget</th><th>Actual Amount</th><th>Variance</th></tr></thead>
+    <tbody>${gls.map(gl=>{
+      const mb=glMonthBudget(gl,month),actual=getActual(gl.code,year,month),variance=mb-actual;
+      return `<tr>
+        <td><span class="badge b-blue">${gl.code}</span></td>
+        <td style="font-weight:600">${gl.head}</td>
+        <td>${gl.category?`<span class="badge b-gray">${gl.category}</span>`:'—'}</td>
+        <td>${fmtFull(mb)}</td>
+        <td>${isAdmin?`<input type="number" id="ai-${gl.code}" value="${actual||''}" placeholder="0" min="0" style="max-width:160px" oninput="liveVar('${gl.code}',${mb})">`:`<span style="font-weight:600">${fmtFull(actual)}</span>`}</td>
+        <td id="av-${gl.code}" style="font-weight:700;color:${variance>=0?'#16a34a':'#dc2626'}">${fmtFull(variance)}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table>`;
+}
+
+function liveVar(code,mb){
+  const v=parseFloat(document.getElementById('ai-'+code).value)||0;
+  const diff=mb-v;
+  const el=document.getElementById('av-'+code);
+  el.textContent=fmtFull(diff);el.style.color=diff>=0?'#16a34a':'#dc2626';
+}
+
+async function saveActuals(){
+  const year=parseInt(document.getElementById('ae-year').value);
+  const month=parseInt(document.getElementById('ae-month').value);
+  const btn=document.getElementById('btn-save-actuals');btn.disabled=true;btn.textContent='Saving...';
+  const upserts=gls.map(gl=>({gl_code:gl.code,year,month,amount:parseFloat(document.getElementById('ai-'+gl.code)?.value)||0,entered_by:cfg.userName,updated_at:new Date().toISOString()}));
+  const{error}=await supabase.from('gl_actuals').upsert(upserts,{onConflict:'gl_code,year,month'});
+  btn.disabled=false;btn.innerHTML='<i class="ti ti-device-floppy"></i>Save Actuals';
+  if(error){toast('Error: '+error.message);return;}
+  await fetchActuals(year);await loadActualsForm();
+  toast(`✓ Actuals saved for ${ML[month]} ${year}`);
+}
+
+// ─── MONITOR ───
+async function renderMonitor(){
+  await fetchGLs();
+  const year=parseInt(document.getElementById('mon-year').value||cfg.year);
+  await fetchActuals(year);
+  const view=document.getElementById('mon-view').value;
+  const month=parseInt(document.getElementById('mon-month').value);
+  document.getElementById('mon-month-grp').style.display=view==='month'?'block':'none';
+  const tbody=document.getElementById('mon-tbody');
+  if(!gls.length){tbody.innerHTML='<tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--text-secondary)">No GL accounts set up</td></tr>';return;}
+  tbody.innerHTML=gls.map(gl=>{
+    let budget,actual;
+    if(view==='ytd'){budget=glYTDBudget(gl,ytdM());actual=getYTDActual(gl.code,year,ytdM());}
+    else if(view==='month'){budget=glMonthBudget(gl,month);actual=getActual(gl.code,year,month);}
+    else{budget=glAnnualBudget(gl);actual=getAnnualActual(gl.code,year);}
+    const variance=budget-actual,pct=budget>0?actual/budget*100:0;
+    const color=pct>100?'#dc2626':pct>85?'#d97706':'#2563eb';
+    const status=pct>100?'<span class="badge b-red">Over Budget</span>':pct>85?'<span class="badge b-amber">Near Limit</span>':actual>0?'<span class="badge b-green">On Track</span>':'<span class="badge b-gray">No Entry</span>';
+    return `<tr>
+      <td><span class="badge b-blue">${gl.code}</span></td>
+      <td style="font-weight:600">${gl.head}</td>
+      <td>${gl.category?`<span class="badge b-gray">${gl.category}</span>`:'—'}</td>
+      <td>${fmtFull(budget)}</td><td>${fmtFull(actual)}</td>
+      <td style="font-weight:700;color:${variance>=0?'#16a34a':'#dc2626'}">${fmtFull(variance)}</td>
+      <td><div class="progress-row"><div class="pbar"><div class="pfill" style="width:${Math.min(pct,100).toFixed(0)}%;background:${color}"></div></div><span style="font-size:12px;font-weight:700;color:${color}">${pct.toFixed(0)}%</span></div></td>
+      <td>${status}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ─── REPORTS ───
+async function renderReport(){
+  await fetchGLs();
+  const year=parseInt(document.getElementById('rpt-year').value||cfg.year);
+  await fetchActuals(year);
+  const ytd=ytdM();const cont=document.getElementById('rpt-content');
+  if(!gls.length){cont.innerHTML='<div class="empty"><i class="ti ti-file-analytics"></i><p>No data to report.</p></div>';return;}
+  let tB=0,tA=0;
+  const rows=gls.map(gl=>{const b=glYTDBudget(gl,ytd),a=getYTDActual(gl.code,year,ytd);tB+=b;tA+=a;return{gl,b,a,v:b-a,pct:b>0?a/b*100:0};});
+  const tV=tB-tA,tP=tB>0?tA/tB*100:0;
+  cont.innerHTML=`
+  <div style="font-size:12px;color:var(--text-secondary);padding:10px 14px;background:#f9fafb;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:20px">
+    <b>Period:</b> Jan – ${ML[ytd]} ${year} &nbsp;|&nbsp; <b>Generated:</b> ${new Date().toLocaleDateString()} &nbsp;|&nbsp; <b>Org:</b> ${cfg.org}
+  </div>
+  <div class="metrics" style="margin-bottom:20px">
+    <div class="metric"><div class="ml">Total Budget YTD</div><div class="mv">${fmt(tB)}</div></div>
+    <div class="metric"><div class="ml">Total Actual</div><div class="mv">${fmt(tA)}</div></div>
+    <div class="metric ${tV<0?'red':'green'}"><div class="ml">Net Variance</div><div class="mv">${fmt(tV)}</div></div>
+    <div class="metric ${tP>100?'red':tP>85?'amber':''}"><div class="ml">Utilisation</div><div class="mv">${tP.toFixed(1)}%</div></div>
+  </div>
+  <div class="card" style="overflow:auto;margin-bottom:16px">
+    <div class="card-head">GL-wise Budget vs Actual (YTD)</div>
+    <table>
+      <thead><tr><th>GL Code</th><th>GL Head</th><th>Category</th><th>Annual Budget</th><th>YTD Budget</th><th>YTD Actual</th><th>Variance</th><th>% Used</th><th>Status</th></tr></thead>
+      <tbody>
+        ${rows.map(r=>`<tr>
+          <td><span class="badge b-blue">${r.gl.code}</span></td>
+          <td style="font-weight:600">${r.gl.head}</td>
+          <td>${r.gl.category?`<span class="badge b-gray">${r.gl.category}</span>`:'—'}</td>
+          <td>${fmtFull(r.gl.budget)}</td><td>${fmtFull(r.b)}</td><td>${fmtFull(r.a)}</td>
+          <td style="font-weight:700;color:${r.v>=0?'#16a34a':'#dc2626'}">${fmtFull(r.v)}</td>
+          <td>${r.pct.toFixed(1)}%</td>
+          <td>${r.pct>100?'<span class="badge b-red">Over Budget</span>':r.pct>85?'<span class="badge b-amber">Near Limit</span>':r.a>0?'<span class="badge b-green">On Track</span>':'<span class="badge b-gray">No Entry</span>'}</td>
+        </tr>`).join('')}
+        <tr style="background:#f9fafb;font-weight:700">
+          <td colspan="4">Grand Total</td>
+          <td>${fmtFull(tB)}</td><td>${fmtFull(tA)}</td>
+          <td style="color:${tV>=0?'#16a34a':'#dc2626'}">${fmtFull(tV)}</td>
+          <td>${tP.toFixed(1)}%</td><td></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="card" style="overflow:auto">
+    <div class="card-head">Monthly Actual Breakdown</div>
+    <table style="font-size:12px">
+      <thead><tr><th>GL Code</th><th>GL Head</th>${MS.map(m=>`<th>${m}</th>`).join('')}<th>Total</th></tr></thead>
+      <tbody>
+        ${gls.map(gl=>{const months=MS.map((_,m)=>getActual(gl.code,year,m));const total=months.reduce((s,v)=>s+v,0);
+          return `<tr><td><span class="badge b-blue" style="font-size:10px">${gl.code}</span></td><td style="font-weight:600">${gl.head}</td>${months.map(v=>`<td style="color:${v?'inherit':'#d1d5db'}">${v?fmtFull(v):'—'}</td>`).join('')}<td style="font-weight:700">${fmtFull(total)}</td></tr>`;
+        }).join('')}
+        <tr style="background:#f9fafb;font-weight:700"><td colspan="2">Total</td>${MS.map((_,m)=>`<td>${fmtFull(gls.reduce((s,gl)=>s+getActual(gl.code,year,m),0))}</td>`).join('')}<td>${fmtFull(gls.reduce((s,gl)=>s+getAnnualActual(gl.code,year),0))}</td></tr>
+      </tbody>
+    </table>
+  </div>`;
+}
+
+function exportCSV(){
+  const year=parseInt(document.getElementById('rpt-year').value||cfg.year);
+  let csv='GL Code,GL Head,Category,Annual Budget,'+MS.join(',')+',Annual Total\n';
+  gls.forEach(gl=>{
+    const months=MS.map((_,m)=>getActual(gl.code,year,m));
+    csv+=`${gl.code},"${gl.head}","${gl.category||''}",${gl.budget},${months.join(',')},${months.reduce((s,v)=>s+v,0)}\n`;
+  });
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`BudgetGL_${year}.csv`;a.click();
+}
+
+// ─── SETTINGS ───
+function loadSettings(){
+  document.getElementById('set-org').value=cfg.org;
+  document.getElementById('set-currency').value=cfg.currency;
+  document.getElementById('set-year').value=cfg.year;
+  document.getElementById('set-name').value=cfg.userName;
+  document.getElementById('set-role').value=cfg.userRole;
+}
+
+async function saveSettings(){
+  cfg.org=document.getElementById('set-org').value||cfg.org;
+  cfg.currency=document.getElementById('set-currency').value||cfg.currency;
+  cfg.year=parseInt(document.getElementById('set-year').value)||cfg.year;
+  saveLocalCfg();
+  await supabase.from('gl_settings').upsert([{key:'org',value:cfg.org},{key:'currency',value:cfg.currency},{key:'year',value:String(cfg.year)}],{onConflict:'key'});
+  document.getElementById('org-label').textContent=cfg.org;
+  populateYearSelects();toast('Settings saved');
+}
+
+function saveProfile(){
+  cfg.userName=document.getElementById('set-name').value||cfg.userName;
+  cfg.userRole=document.getElementById('set-role').value;
+  saveLocalCfg();updateUserBadge();toast('Profile saved');
+}
+
+function resetConfig(){
+  if(!confirm('Disconnect and clear local configuration?'))return;
+  localStorage.removeItem('budgetgl_cfg');location.reload();
+}
+
+function updateUserBadge(){
+  const initials=cfg.userName.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  document.getElementById('user-initials').textContent=initials;
+  document.getElementById('user-name').textContent=cfg.userName;
+  document.getElementById('user-role-label').innerHTML=`<span class="role-badge ${cfg.userRole==='admin'?'role-admin':'role-viewer'}">${cfg.userRole}</span>`;
+}
+
+// ─── CONFIG ───
+function showSQL(){
+  document.getElementById('sql-block').style.display='block';
+  document.getElementById('sql-text').textContent=SETUP_SQL;
+}
+function copySQL(){navigator.clipboard.writeText(SETUP_SQL);toast('SQL copied!');}
+
+async function saveConfig(){
+  const url=document.getElementById('cfg-url').value.trim();
+  const key=document.getElementById('cfg-key').value.trim();
+  const org=document.getElementById('cfg-org').value.trim()||'My Organisation';
+  const currency=document.getElementById('cfg-currency').value.trim()||'BDT';
+  const name=document.getElementById('cfg-name').value.trim()||'User';
+  const role=document.getElementById('cfg-role').value;
+  if(!url||!key){toast('URL and API key are required');return;}
+  cfg={...cfg,url,key,org,currency,userName:name,userRole:role};
+  saveLocalCfg();
+  if(!initSupabase()){toast('Failed to connect. Check URL and key.');return;}
+  await supabase.from('gl_settings').upsert([{key:'org',value:org},{key:'currency',value:currency},{key:'year',value:String(cfg.year)}],{onConflict:'key'});
+  toast('Connected! Loading...');
+  await init();
+}
+
+function populateYearSelects(){
+  const y=cfg.year;
+  ['ae-year','mon-year','rpt-year'].forEach(id=>{
+    const el=document.getElementById(id);if(!el)return;
+    const cur=parseInt(el.value)||y;
+    el.innerHTML=[y-1,y,y+1].map(yr=>`<option value="${yr}" ${yr===cur?'selected':''}>${yr}</option>`).join('');
+  });
+  ['ae-month','mon-month'].forEach(id=>{
+    const el=document.getElementById(id);if(!el||el.options.length)return;
+    ML.forEach((m,i)=>{const o=document.createElement('option');o.value=i;o.textContent=m;el.appendChild(o);});
+  });
+  const curM=new Date().getMonth();
+  const aeM=document.getElementById('ae-month');if(aeM&&!aeM.value)aeM.value=curM;
+  const monM=document.getElementById('mon-month');if(monM&&!monM.value)monM.value=curM;
+}
+
+async function init(){
+  loadLocalCfg();
+  if(!cfg.url||!cfg.key){go('config');return;}
+  if(!initSupabase()){go('config');return;}
+  await fetchSettings();
+  updateUserBadge();
+  document.getElementById('org-label').textContent=cfg.org;
+  populateYearSelects();
+  document.getElementById('gl-modal').addEventListener('click',e=>{if(e.target===document.getElementById('gl-modal'))closeGLModal();});
+  go('dashboard');
+}
+
+init();
+</script>
+</body>
+</html>
