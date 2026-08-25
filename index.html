@@ -179,12 +179,36 @@ tbody tr:hover td{background:#fafafa}
 <!-- GL SETUP -->
 <div class="page" id="page-budget">
   <div class="ph"><div><h2>GL Budget Setup</h2><p>GL accounts ও annual budget define করুন</p></div>
-    <button class="btn p np" onclick="openGL()" id="addgl"><i class="ti ti-plus"></i>Add GL</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" onclick="dlTemplate()"><i class="ti ti-download"></i>Template Download</button>
+      <button class="btn" onclick="document.getElementById('bulk-file').click()"><i class="ti ti-upload"></i>Bulk Upload CSV/Excel</button>
+      <input type="file" id="bulk-file" accept=".csv,.xlsx,.xls" style="display:none" onchange="bulkUpload(event)">
+      <button class="btn p np" onclick="openGL()" id="addgl"><i class="ti ti-plus"></i>Add GL</button>
+    </div>
   </div>
   <div class="card" style="overflow:auto">
     <table id="gltbl"><thead><tr><th>GL Code</th><th>GL Head</th><th>Category</th><th>Annual Budget</th><th>Monthly</th><th>Dist</th><th class="np"></th></tr></thead>
     <tbody id="gltb"></tbody></table>
-    <div id="glempty" class="empty" style="display:none"><i class="ti ti-list-details"></i><p>কোনো GL account নেই।</p></div>
+    <div id="glempty" class="empty" style="display:none"><i class="ti ti-list-details"></i><p>কোনো GL account নেই।<br><small style="color:var(--t2)">Template download করে fill up করুন, তারপর Bulk Upload করুন।</small></p></div>
+  </div>
+
+  <!-- BULK PREVIEW MODAL -->
+  <div class="mbg" id="bulk-modal">
+  <div class="modal" style="width:min(700px,96vw)">
+    <h3><i class="ti ti-table-import" style="color:var(--blue);margin-right:6px"></i>Bulk Upload Preview</h3>
+    <div id="bulk-stats" style="margin-bottom:12px;font-size:13px;color:var(--t2)"></div>
+    <div style="overflow:auto;max-height:340px;border:1px solid var(--border);border-radius:var(--r)">
+      <table id="bulk-preview-tbl">
+        <thead><tr><th>#</th><th>GL Code</th><th>GL Head</th><th>Category</th><th>Annual Budget</th><th>Status</th></tr></thead>
+        <tbody id="bulk-preview-tb"></tbody>
+      </table>
+    </div>
+    <div id="bulk-err" style="margin-top:10px"></div>
+    <div class="mft">
+      <button class="btn" onclick="closeBulk()">Cancel</button>
+      <button class="btn p" onclick="confirmBulk()" id="bulk-confirm-btn"><i class="ti ti-check"></i>সব Import করুন</button>
+    </div>
+  </div>
   </div>
 </div>
 
@@ -737,6 +761,105 @@ async function init(){
 }
 
 document.getElementById('glmodal').addEventListener('click',e=>{if(e.target===document.getElementById('glmodal'))closeGL();});
+document.getElementById('bulk-modal').addEventListener('click',e=>{if(e.target===document.getElementById('bulk-modal'))closeBulk();});
+
+// ── BULK UPLOAD ──
+let bulkRows=[];
+
+function dlTemplate(){
+  const csv=`GL Code,GL Head,Category,Annual Budget
+5001,Salaries & Wages,HR,1200000
+5002,Office Rent,Admin,600000
+5003,Utilities,Admin,120000
+5004,Travel & Conveyance,Operations,180000
+5005,IT & Software,IT,240000`;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='BudgetGL_Template.csv';a.click();
+  toast('Template downloaded ✓');
+}
+
+function bulkUpload(e){
+  const file=e.target.files[0];if(!file)return;
+  e.target.value='';
+  const ext=file.name.split('.').pop().toLowerCase();
+  if(ext==='csv'){
+    const reader=new FileReader();
+    reader.onload=ev=>parseCSV(ev.target.result);
+    reader.readAsText(file);
+  } else {
+    toast('CSV file upload করুন। Excel হলে CSV হিসেবে save করুন।');
+  }
+}
+
+function parseCSV(text){
+  const lines=text.trim().split(/\r?\n/).filter(l=>l.trim());
+  if(lines.length<2){toast('File empty বা invalid');return;}
+  const header=lines[0].split(',').map(h=>h.trim().toLowerCase().replace(/[^a-z0-9]/g,''));
+  const codeIdx=header.findIndex(h=>h.includes('glcode')||h.includes('code'));
+  const headIdx=header.findIndex(h=>h.includes('glhead')||h.includes('head')||h.includes('description'));
+  const catIdx=header.findIndex(h=>h.includes('category')||h.includes('cat'));
+  const budIdx=header.findIndex(h=>h.includes('budget')||h.includes('annual'));
+  if(codeIdx<0||headIdx<0||budIdx<0){
+    toast('Column পাওয়া যায়নি। Template use করুন।');return;
+  }
+  bulkRows=[];
+  for(let i=1;i<lines.length;i++){
+    const cols=lines[i].split(',').map(c=>c.trim().replace(/^"|"$/g,''));
+    const code=cols[codeIdx]||'';
+    const head=cols[headIdx]||'';
+    const cat=catIdx>=0?cols[catIdx]||'':'';
+    const budget=parseFloat(cols[budIdx])||0;
+    const exists=gls.find(g=>g.code===code);
+    if(code&&head)bulkRows.push({code,head,cat,budget,exists:!!exists,skip:false});
+  }
+  if(!bulkRows.length){toast('কোনো valid row পাওয়া যায়নি');return;}
+  showBulkPreview();
+}
+
+function showBulkPreview(){
+  const tbody=document.getElementById('bulk-preview-tb');
+  const new_=bulkRows.filter(r=>!r.exists).length;
+  const upd=bulkRows.filter(r=>r.exists).length;
+  document.getElementById('bulk-stats').innerHTML=
+    `<span style="color:var(--green);font-weight:700">${new_} নতুন</span> &nbsp;|&nbsp; <span style="color:var(--amber);font-weight:700">${upd} update হবে</span> &nbsp;|&nbsp; মোট ${bulkRows.length} rows`;
+  tbody.innerHTML=bulkRows.map((r,i)=>`<tr>
+    <td style="color:var(--t2)">${i+1}</td>
+    <td><span class="badge bb">${r.code}</span></td>
+    <td style="font-weight:600">${r.head}</td>
+    <td>${r.cat?`<span class="badge bx">${r.cat}</span>`:'—'}</td>
+    <td>${fmtF(r.budget)}</td>
+    <td>${r.exists?'<span class="badge ba">Update</span>':'<span class="badge bg">New</span>'}</td>
+  </tr>`).join('');
+  document.getElementById('bulk-modal').classList.add('on');
+}
+
+function closeBulk(){
+  document.getElementById('bulk-modal').classList.remove('on');
+  bulkRows=[];
+}
+
+async function confirmBulk(){
+  if(!bulkRows.length)return;
+  const btn=document.getElementById('bulk-confirm-btn');
+  btn.disabled=true;btn.innerHTML='<i class="ti ti-loader"></i>Importing...';
+  let ok=0,fail=0;
+  for(const r of bulkRows){
+    const payload={code:r.code,head:r.head,category:r.cat,budget:r.budget,dist:'equal',monthly_budgets:null};
+    let error;
+    if(r.exists){
+      ({error}=await sb.from('gl_accounts').update(payload).eq('code',r.code));
+    } else {
+      ({error}=await sb.from('gl_accounts').insert(payload));
+    }
+    if(error)fail++;else ok++;
+  }
+  btn.disabled=false;btn.innerHTML='<i class="ti ti-check"></i>সব Import করুন';
+  closeBulk();
+  await renderGLTbl();
+  toast(`✓ ${ok} imported${fail?`, ${fail} failed`:''}!`);
+}
+
 init();
 </script>
 </body>
