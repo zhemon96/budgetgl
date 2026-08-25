@@ -101,35 +101,33 @@ tbody tr:hover td{background:#fafafa}
 </head>
 <body>
 
-<!-- SETUP -->
-<div class="setup" id="setup">
-<div class="sbox">
-  <h1><i class="ti ti-report-money"></i>BudgetGL Setup</h1>
-  <p class="sub">একবার setup করুন — আপনার পুরো team একই link থেকে কাজ করবে।<br>Supabase → Settings → API থেকে URL ও Key নিন।</p>
-  <div class="fg"><label>Supabase Project URL *</label>
-    <input id="s-url" placeholder="https://xxxxxxxxxxxx.supabase.co" type="url">
+<!-- SETUP — name only, DB is hardcoded -->
+<div class="setup" id="setup" style="display:none">
+<div class="sbox" style="max-width:420px">
+  <div style="text-align:center;margin-bottom:24px">
+    <div style="font-size:48px;margin-bottom:8px">🏢</div>
+    <h1 style="justify-content:center;font-size:20px"><i class="ti ti-report-money"></i>BudgetGL</h1>
+    <p style="font-size:13px;color:var(--t2);margin-top:6px">IDLC Finance — Shared Budget Tracker<br>আপনার নাম দিন এবং শুরু করুন</p>
   </div>
-  <div class="fg"><label>Supabase Publishable (Anon) Key *</label>
-    <input id="s-key" placeholder="sb_publishable_..." type="text">
+  <div class="fg"><label>আপনার পুরো নাম *</label>
+    <input id="s-name" placeholder="যেমন: Zahid Hossain Emon" autofocus style="font-size:15px;padding:12px">
   </div>
-  <div class="g2">
-    <div class="fg"><label>Organisation Name</label><input id="s-org" value="IDLC"></div>
-    <div class="fg"><label>Currency</label><input id="s-cur" value="BDT" style="max-width:100px"></div>
+  <div class="fg" style="margin-bottom:20px"><label>Role</label>
+    <select id="s-role" style="font-size:14px;padding:10px">
+      <option value="viewer">Viewer — শুধু দেখতে পারবেন</option>
+      <option value="admin">Admin — সব কিছু করতে পারবেন</option>
+    </select>
   </div>
-  <div class="g2">
-    <div class="fg"><label>আপনার নাম</label><input id="s-name" placeholder="Zahid Hossain Emon"></div>
-    <div class="fg"><label>Role</label><select id="s-role"><option value="admin">Admin</option><option value="viewer">Viewer</option></select></div>
-  </div>
-  <div style="display:flex;gap:10px;flex-wrap:wrap">
-    <button class="btn p" onclick="doConnect()" id="cbtn"><i class="ti ti-plug"></i>Connect & Save</button>
-    <button class="btn" onclick="toggleSQL()"><i class="ti ti-terminal"></i>Setup SQL দেখুন</button>
-  </div>
-  <div id="serr"></div>
-  <div id="sqlsec" style="display:none;margin-top:14px">
-    <div style="font-size:12px;color:var(--t2);margin-bottom:6px">Supabase → SQL Editor → New query → Paste → Run করুন:</div>
-    <div class="sqlbox" id="sqltxt"></div>
-    <button class="btn sm" style="margin-top:8px" onclick="cpSQL()"><i class="ti ti-copy"></i>Copy SQL</button>
-  </div>
+  <button class="btn p" onclick="doConnect()" id="cbtn" style="width:100%;justify-content:center;padding:13px;font-size:15px">
+    <i class="ti ti-arrow-right"></i>শুরু করুন
+  </button>
+  <div id="serr" style="margin-top:10px"></div>
+  <!-- hidden fields kept for doConnect() compatibility -->
+  <input id="s-url" type="hidden" value="https://gkskuxopllugzkzwotpq.supabase.co">
+  <input id="s-key" type="hidden" value="sb_publishable_0ES7_Wfy6qDY7ue2toX6Ug_bBIukApK">
+  <input id="s-org" type="hidden" value="IDLC">
+  <input id="s-cur" type="hidden" value="BDT">
+  <div id="sqlsec" style="display:none"><div class="sqlbox" id="sqltxt"></div></div>
 </div>
 </div>
 
@@ -685,41 +683,16 @@ function toggleSQL(){
 function cpSQL(){navigator.clipboard.writeText(SQL).then(()=>toast('SQL copied ✓'));}
 
 async function doConnect(){
-  let url=(document.getElementById('s-url').value||'').trim();
-  const key=(document.getElementById('s-key').value||'').trim();
-  const org=(document.getElementById('s-org').value||'IDLC').trim();
-  const cur=(document.getElementById('s-cur').value||'BDT').trim();
-  const name=(document.getElementById('s-name').value||'User').trim();
+  const name=(document.getElementById('s-name').value||'').trim();
   const role=document.getElementById('s-role').value;
   const errEl=document.getElementById('serr');errEl.innerHTML='';
-
-  if(!url||!key){errEl.innerHTML='<div class="err">URL এবং API Key দিন।</div>';return;}
-  if(!url.startsWith('https://'))url='https://'+url;
-  if(!url.endsWith('.supabase.co')&&!url.includes('.supabase.co'))url=url.replace(/\/?$/,'')+'.supabase.co';
-
-  const btn=document.getElementById('cbtn');btn.disabled=true;btn.innerHTML='<i class="ti ti-loader"></i>Connecting...';
-
-  try{
-    const{createClient}=window.supabase;
-    sb=createClient(url,key);
-    const{error:e}=await sb.from('gl_settings').select('key').limit(1);
-    if(e){
-      if(e.code==='42P01'||e.message?.includes('relation')||e.message?.includes('does not exist')){
-        errEl.innerHTML='<div class="err">⚠️ Tables নেই! "Setup SQL দেখুন" বাটন click করে SQL copy করুন, তারপর Supabase → SQL Editor এ paste করে Run করুন। তারপর আবার Connect করুন।</div>';
-      }else{
-        errEl.innerHTML=`<div class="err">Connection failed: ${e.message}<br><small>URL টা ঠিক আছে? যেমন: https://xxxx.supabase.co</small></div>`;
-      }
-      btn.disabled=false;btn.innerHTML='<i class="ti ti-plug"></i>Connect & Save';
-      return;
-    }
-    cfg={url,key,org,cur,year:new Date().getFullYear(),name,role};
-    ls('budgetgl_cfg',JSON.stringify(cfg));
-    await pushSett();
-    await launch();
-  }catch(e){
-    errEl.innerHTML=`<div class="err">Error: ${e.message}</div>`;
-    btn.disabled=false;btn.innerHTML='<i class="ti ti-plug"></i>Connect & Save';
-  }
+  if(!name){errEl.innerHTML='<div class="err">আপনার নাম দিন।</div>';return;}
+  const btn=document.getElementById('cbtn');btn.disabled=true;btn.innerHTML='<i class="ti ti-loader"></i>Loading...';
+  cfg.name=name;cfg.role=role;
+  ls('budgetgl_cfg',JSON.stringify(cfg));
+  updUser();
+  await launch();
+  btn.disabled=false;
 }
 
 async function launch(){
@@ -745,19 +718,25 @@ function popYears(){
 }
 
 async function init(){
+  const SUPA_URL='https://gkskuxopllugzkzwotpq.supabase.co';
+  const SUPA_KEY='sb_publishable_0ES7_Wfy6qDY7ue2toX6Ug_bBIukApK';
+
+  // Load saved profile
   const saved=lc('budgetgl_cfg');
-  if(saved){
-    try{
-      const c=JSON.parse(saved);
-      if(c.url&&c.key){
-        cfg={...cfg,...c};
-        const{createClient}=window.supabase;
-        sb=createClient(cfg.url,cfg.key);
-        await launch();return;
-      }
-    }catch(e){}
+  if(saved){try{const c=JSON.parse(saved);cfg={...cfg,...c};}catch(e){}}
+
+  // Always hardcoded DB
+  cfg.url=SUPA_URL;cfg.key=SUPA_KEY;cfg.org='IDLC';cfg.cur='BDT';
+
+  const{createClient}=window.supabase;
+  sb=createClient(SUPA_URL,SUPA_KEY);
+
+  if(!cfg.name||cfg.name==='User'){
+    // First time — ask name only
+    document.getElementById('setup').style.display='flex';
+  } else {
+    await launch();
   }
-  document.getElementById('setup').style.display='flex';
 }
 
 document.getElementById('glmodal').addEventListener('click',e=>{if(e.target===document.getElementById('glmodal'))closeGL();});
